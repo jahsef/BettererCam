@@ -70,6 +70,7 @@ class CupyProcessor(Processor):
         buffer = (ctypes.c_char * buffer_size).from_address(
             ctypes.addressof(rect.pBits.contents) + offset
         )
+        
         image = cp.frombuffer(buffer, dtype=cp.uint8).reshape(target_height, pitch_pixels, 4)
 
         # Apply color conversion

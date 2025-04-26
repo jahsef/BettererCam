@@ -68,6 +68,11 @@ class BettererCam:
         self.__capture_start_time = 0
 
     def grab(self, region: Tuple[int, int, int, int] = None):
+        """
+        Returns frame from region
+        
+        CuPy array when returned is not contiguous, if needed then convert to contiguous
+        """
         if region is None:
             region = self.region
         else:

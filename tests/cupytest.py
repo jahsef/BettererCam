@@ -1,15 +1,13 @@
-import cupy
+import cupy as cp
+import time
 
-arr = cupy.asarray([[1,2,3],[4,5,6],[7,8,9]])#hw 3x3
-print(arr.shape)
-print(arr)
+# Simulate 1080p BGRA frame on GPU
+frame = cp.random.randint(0, 256, (1080, 1920, 4), dtype=cp.uint8)
 
-
-img_lambda = lambda img: img[::-1, ::-1]
-
-fart = img_lambda(arr)
-
-print(fart.shape)
-print(fart)
-
-
+# Benchmark CuPy processing (RGB conversion + rotation)
+start = time.time()
+for _ in range(1000):
+    out = frame[:, :, [2, 1, 0]]  # RGB conversion
+    out = cp.rot90(out)  # Rotation
+cp.cuda.Stream.null.synchronize()
+print(f"CuPy FPS: {1000 / (time.time() - start):.0f}")
