@@ -95,9 +95,10 @@ class CudaRegionCopy:
         return out
 
     def release(self):
-        if self._resource:
+        # no module globals here: this also runs from __del__ during interpreter shutdown
+        if self._resource is not None:
             self._rt.cudaGraphicsUnregisterResource(self._resource)
-            self._resource = ctypes.c_void_p()
+            self._resource = None
         if self.texture:
             self.texture.Release()
             self.texture = None
