@@ -38,6 +38,8 @@ class BettererCam:
         # if nvidia_gpu:
         #     import cupy as np
         self._processor: Processor = Processor(output_color=output_color, nvidia_gpu=nvidia_gpu)
+        self._gpu_copy = None
+        self._gpu_copy_failed = False
 
         self.width, self.height = self._output.resolution
         self.channel_size = len(output_color) if output_color != "GRAY" else 1
@@ -84,6 +86,14 @@ class BettererCam:
         if self._duplicator.update_frame():
             if not self._duplicator.updated:
                 return None
+            gpu_copy = self._get_gpu_copy(region)
+            if gpu_copy is not None:
+                try:
+                    bgra = gpu_copy.copy(self._duplicator.texture, region[0], region[1])
+                finally:
+                    self._duplicator.release_frame()
+                cvt = self._processor.backend.cvtcolor
+                return cvt(bgra) if cvt is not None else bgra
             self._device.im_context.CopyResource(
                 self._stagesurf.texture, self._duplicator.texture
             )
@@ -97,6 +107,24 @@ class BettererCam:
         else:
             self._on_output_change()
             return None
+
+    def _get_gpu_copy(self, region):
+        if not self.nvidia_gpu or self.rotation_angle != 0 or self._gpu_copy_failed:
+            return None
+        w, h = region[2] - region[0], region[3] - region[1]
+        c = self._gpu_copy
+        if c is None or (c.width, c.height) != (w, h):
+            if c is not None:
+                c.release()
+            try:
+                from betterercam.core.cuda_interop import CudaRegionCopy
+                c = CudaRegionCopy(self._device, w, h)
+            except Exception as e:
+                print(f"BettererCam: CUDA interop unavailable, using staging surface ({e})")
+                self._gpu_copy, self._gpu_copy_failed = None, True
+                return None
+            self._gpu_copy = c
+        return c
 
     def _on_output_change(self):
         time.sleep(0.1)  # Wait for Display mode change (Access Lost)
@@ -246,6 +274,9 @@ class BettererCam:
 
     def release(self):
         self.stop()
+        if self._gpu_copy is not None:
+            self._gpu_copy.release()
+            self._gpu_copy = None
         self._duplicator.release()
         self._stagesurf.release()
 
